@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Traitors’ Room</title>
+<meta name="claude:search" content="Private page for the Traitors in a Les Arcs ski trip social deduction game. It opens a personal link, shows the night briefing, and builds a pick code for the organiser. Nothing here should be posted in the main group.">
+<style>
+:root{color-scheme:dark;--bg:#0d0203;--panel:#1c0609;--ember:#ff7a45;--ink:#f6e7e2;--mute:#c09a92;--line:#4a1518;--red:#a3182b;--ok:#9fe0b4;--warn:#ffb4a6}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(900px 480px at 50% -18%,#3a0a10 0%,transparent 70%),var(--bg);color:var(--ink);font:16px/1.5 "Trebuchet MS",system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:0 14px 48px}
+.hero{text-align:center;padding:26px 8px 4px}
+.dia-wrap{width:84px;height:84px;margin:0 auto 6px;display:block}
+.dia{fill:#000;stroke:var(--ember);stroke-width:4}
+.dia2{fill:var(--red);stroke:none}
+.kicker{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--ember);margin:.4em 0}
+h1{font-size:2.3rem;margin:.1em 0 .2em;letter-spacing:.04em;text-transform:uppercase;font-weight:800}
+h2{font-size:1.2rem;margin:.1em 0 .5em;text-transform:uppercase;letter-spacing:.06em;color:var(--ember)}
+.sub{color:var(--mute);margin:.3em 0;font-size:15px}
+.panel{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--red);border-radius:4px;padding:16px;margin:14px 0}
+.panel.small{border-left-color:var(--line)}
+label{display:block;color:var(--mute);font-size:13px;margin:10px 0 4px;letter-spacing:.04em}
+textarea{width:100%;font:inherit;font-size:14px;color:var(--ink);background:#120305;border:1px solid var(--line);border-radius:4px;padding:10px;min-height:0}
+textarea.code{min-height:88px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.btn{min-height:46px;padding:10px 16px;border-radius:4px;border:1px solid var(--ember);background:transparent;color:var(--ember);font:700 14px "Trebuchet MS",system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
+.btn:hover{background:#2a0a0e}
+.btn.sm{min-height:34px;font-size:12px;padding:6px 10px;border-color:var(--line);color:var(--mute)}
+.say{border-left:3px solid var(--ember);background:#120305;padding:10px 12px;margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:8px;margin:12px 0}
+.num{min-height:50px;border:1px solid var(--line);border-radius:4px;background:#120305;color:var(--ink);font:700 16px system-ui,sans-serif;touch-action:manipulation}
+.num.on{background:var(--red);border-color:var(--ember);color:#fff}
+.err{color:var(--warn);font-weight:700;margin:10px 0}
+.ok{color:var(--ok);font-weight:700;margin:10px 0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+/* The Traitors’ Room. Personal link (TR1) gives your number and fellows. Briefing (BR1) gives tonight's picks. Pick code (MU1) goes to the organiser. */
+const $=id=>document.getElementById(id);
+const KID='les-arcs-lodge-id-v1',KBR='les-arcs-lodge-brief-v1';
+let ID=null,BR=null,PICK=[],OUT='',ERR='',OKMSG='',ARM=false;
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function utf8ToB64(s){const b=new TextEncoder().encode(s);let t='';b.forEach(x=>{t+=String.fromCharCode(x);});return btoa(t).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+function b64ToUtf8(s){let t=String(s).replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';const bin=atob(t);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new TextDecoder().decode(u);}
+function packCode(pre,obj){return pre+':'+utf8ToB64(JSON.stringify(obj));}
+function codeFrom(text,pre){const m=new RegExp(pre+':([A-Za-z0-9_\\-]+)').exec(String(text));return m?m[1]:'';}
+function decodeCode(body){let d=null;try{d=JSON.parse(b64ToUtf8(body));}catch(e){d=null;}if(!d||d.v!==1)throw new Error('That code is damaged. Ask the organiser to send it again.');return d;}
+function store(){try{localStorage.setItem(KID,JSON.stringify(ID));localStorage.setItem(KBR,JSON.stringify(BR));}catch(e){}}
+function load(){try{ID=JSON.parse(localStorage.getItem(KID)||'null');}catch(e){ID=null;}try{BR=JSON.parse(localStorage.getItem(KBR)||'null');}catch(e){BR=null;}}
+function openId(text){
+  const body=codeFrom(text,'TR1');
+  if(!body)throw new Error('That is not a Traitor link. It starts with TR1.');
+  const d=decodeCode(body);
+  if(typeof d.me!=='number'||!Array.isArray(d.fellows)||!d.gid)throw new Error('That link is damaged. Ask the organiser to send it again.');
+  if(!ID||ID.gid!==d.gid){PICK=[];OUT='';BR=null;}
+  ID=d;store();
+}
+function openBrief(text){
+  if(!ID)throw new Error('Open your Traitor link first.');
+  const body=codeFrom(text,'BR1');
+  if(!body)throw new Error('That is not a briefing. It starts with BR1.');
+  const d=decodeCode(body);
+  if(d.gid!==ID.gid)throw new Error('This briefing is for a different game.');
+  if(!Array.isArray(d.p)||!Array.isArray(d.t)||typeof d.mx!=='number')throw new Error('That briefing is damaged. Ask the organiser to send it again.');
+  if(!BR||BR.n!==d.n){PICK=[];OUT='';}
+  BR=d;store();
+}
+function fromHash(){
+  let h='';try{h=decodeURIComponent(location.hash||'');}catch(e){h=location.hash||'';}
+  if(h.indexOf('TR1:')>=0){try{openId(h);ERR='';OKMSG='Your link is open.';}catch(e){ERR=e.message;}}
+  if(h.indexOf('BR1:')>=0){try{openBrief(h);ERR='';OKMSG="Tonight's briefing is open.";}catch(e){ERR=e.message;}}
+}
+function pasteId(){OKMSG='';try{openId($('paste').value);ERR='';OKMSG='Your link is open.';}catch(e){ERR=e.message;}render();}
+function pasteBrief(){OKMSG='';try{openBrief($('pastebr').value);ERR='';OKMSG="Tonight's briefing is open.";}catch(e){ERR=e.message;}render();}
+function togglePickL(n){
+  OKMSG='';ERR='';OUT='';
+  const i=PICK.indexOf(n);
+  if(i>=0)PICK.splice(i,1);
+  else if(PICK.length>=BR.mx)ERR=`You can pick ${BR.mx}. Untap one first.`;
+  else PICK.push(n);
+  render();
+}
+function makePick(){
+  OKMSG='';
+  if(!BR)return;
+  if(PICK.length!==BR.mx){ERR=`Pick ${BR.mx} number${BR.mx>1?'s':''} first. You have ${PICK.length}.`;OUT='';}
+  else{ERR='';OUT=packCode('MU1',{v:1,gid:ID.gid,n:BR.n,pick:PICK.slice().sort((a,b)=>a-b)});}
+  render();
+}
+function clearPick(){PICK=[];OUT='';ERR='';OKMSG='';render();}
+function copyL(text,ok){
+  const done=()=>{OKMSG=ok;ERR='';render();};
+  const fallback=()=>{let yes=false;try{const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();yes=document.execCommand('copy');document.body.removeChild(ta);}catch(e){yes=false;}
+    if(yes)done();else{ERR='Could not copy here. Tap the code box and copy it by hand.';render();}};
+  try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done,fallback);return;}}catch(e){}
+  fallback();
+}
+function forgetAll(){
+  if(!ARM){ARM=true;OKMSG='Tap again to clear this device. The organiser can send your link again.';ERR='';render();return;}
+  ID=null;BR=null;PICK=[];OUT='';ARM=false;ERR='';OKMSG='This device has been cleared.';
+  try{localStorage.removeItem(KID);localStorage.removeItem(KBR);}catch(e){}
+  render();
+}
+function identityCard(){
+  const st=n=>BR&&Array.isArray(BR.t)?(BR.t.indexOf(n)>=0?'in the game':'out'):'not known yet';
+  const fell=ID.fellows.map(n=>`${n} (${st(n)})`).join(', ')||'none';
+  return`<section class="panel"><h2>You are number ${esc(ID.me)}</h2><p class="sub">Other Traitors: ${esc(fell)}</p><p class="sub">Keep your number and this page to yourself.</p></section>`;
+}
+function briefingCard(){
+  if(!BR||!Array.isArray(BR.t))return`<section class="panel"><h2>Tonight's briefing</h2><p class="sub">Nothing yet. The organiser sends the briefing after the Round Table. Paste it here when it arrives.</p><label for="pastebr">Briefing (starts with BR1)</label><textarea id="pastebr" rows="3"></textarea><div class="row"><button class="btn" onclick="pasteBrief()">Open the briefing</button></div></section>`;
+  if(BR.t.indexOf(ID.me)<0)return`<section class="panel"><h2>Out of the game</h2><p class="sub">You are no longer in the game, so you cannot pick. Thank you for playing. Keep the secret.</p></section>`;
+  const pool=BR.p.filter(n=>n!==ID.me&&ID.fellows.indexOf(n)<0);
+  return`<section class="panel"><h2>Night ${esc(BR.n)} · ${esc(BR.d)}</h2><p>Pick <b>${esc(BR.mx)}</b> Faithful to be murdered by <b>${esc(BR.dl)}</b>.</p>${BR.msg?`<div class="say">${esc(BR.msg)}</div>`:''}<p class="sub">Picked: ${PICK.length} of ${esc(BR.mx)}</p><div class="grid">${pool.map(n=>`<button class="num${PICK.indexOf(n)>=0?' on':''}" onclick="togglePickL(${n})">${n}</button>`).join('')}</div><div class="row"><button class="btn" onclick="makePick()">Make the pick code</button><button class="btn sm" onclick="clearPick()">Clear picks</button></div>${OUT?`<label>Send this code to the organiser, privately. Do not post it in the group.</label><textarea class="code" readonly onfocus="this.select()">${esc(OUT)}</textarea><div class="row"><button class="btn" onclick="copyL(OUT,'Pick code copied. Send it privately.')">Copy code</button></div>`:''}</section>`;
+}
+function render(){
+  let h=`<header class="hero"><svg class="dia-wrap" viewBox="0 0 120 120" aria-hidden="true"><path class="dia" d="M60 6 L114 60 L60 114 L6 60 Z"/><path class="dia2" d="M60 32 L86 60 L60 88 L34 60 Z"/></svg><p class="kicker">Brighton College ski trip · Les Arcs</p><h1>The Traitors’ Room</h1><p class="sub">Traitors only. Keep this page private.</p></header>`;
+  if(ERR)h+=`<p class="err">${esc(ERR)}</p>`;
+  if(OKMSG)h+=`<p class="ok">${esc(OKMSG)}</p>`;
+  if(!ID){
+    h+=`<section class="panel"><h2>Open your link</h2><p class="sub">The organiser sends each Traitor a private link. Open it, or paste it here.</p><label for="paste">Your link or code (starts with TR1)</label><textarea id="paste" rows="3"></textarea><div class="row"><button class="btn" onclick="pasteId()">Enter the Traitors’ Room</button></div></section>`;
+  }else{
+    h+=identityCard()+briefingCard();
+  }
+  h+=`<section class="panel small"><button class="btn sm" onclick="forgetAll()">${ARM?'Tap again to clear this device':'Forget this device'}</button></section>`;
+  $('app').innerHTML=h;
+}
+load();
+fromHash();
+render();
+window.addEventListener('hashchange',()=>{fromHash();render();});
+</script>
+</body>
+</html>
