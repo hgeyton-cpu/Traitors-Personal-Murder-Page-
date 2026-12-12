@@ -27,6 +27,7 @@ textarea.code{min-height:88px;font-family:ui-monospace,Menlo,Consolas,monospace;
 .btn{min-height:46px;padding:10px 16px;border-radius:4px;border:1px solid var(--ember);background:transparent;color:var(--ember);font:700 14px "Trebuchet MS",system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
 .btn:hover{background:#2a0a0e}
 .btn.sm{min-height:34px;font-size:12px;padding:6px 10px;border-color:var(--line);color:var(--mute)}
+a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 .say{border-left:3px solid var(--ember);background:#120305;padding:10px 12px;margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:8px;margin:12px 0}
 .num{min-height:50px;border:1px solid var(--line);border-radius:4px;background:#120305;color:var(--ink);font:700 16px system-ui,sans-serif;touch-action:manipulation}
@@ -57,6 +58,8 @@ function openId(text){
   const d=decodeCode(body);
   if(typeof d.me!=='number'||!Array.isArray(d.fellows)||!d.gid)throw new Error('That link is damaged. Ask the organiser to send it again.');
   if(!ID||ID.gid!==d.gid){PICK=[];OUT='';BR=null;}
+  d.wa=waOk(d.wa)?d.wa:'';
+  d.joinedWa=(ID&&ID.gid===d.gid&&d.wa&&ID.joinedWa===d.wa)?d.wa:'';
   ID=d;store();
 }
 function openBrief(text){
@@ -105,6 +108,13 @@ function forgetAll(){
   try{localStorage.removeItem(KID);localStorage.removeItem(KBR);}catch(e){}
   render();
 }
+function waOk(u){return typeof u==='string'&&/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9_-]{8,}$/.test(u);}
+function joinedGroup(){
+  if(!ID||!ID.wa)return;
+  ID.joinedWa=ID.wa;store();
+  OKMSG='Thank you. The next step comes from the organiser.';ERR='';render();
+}
+function groupCard(){return`<section class="panel"><h2>Next step · your group</h2><p class="say">Join the Traitors’ WhatsApp group. Only Traitors have this link. When you have joined, tap the button below.</p><div class="row"><a class="btn" href="${esc(ID.wa)}" target="_blank" rel="noopener noreferrer">Open the Traitors’ group</a><button class="btn" onclick="joinedGroup()">I have joined</button></div><p class="sub">Your briefing appears here when the organiser sends it.</p></section>`;}
 function identityCard(){
   const st=n=>BR&&Array.isArray(BR.t)?(BR.t.indexOf(n)>=0?'in the game':'out'):'not known yet';
   const fell=ID.fellows.map(n=>`${n} (${st(n)})`).join(', ')||'none';
@@ -123,7 +133,8 @@ function render(){
   if(!ID){
     h+=`<section class="panel"><h2>Open your link</h2><p class="sub">The organiser sends each Traitor a private link. Open it, or paste it here.</p><label for="paste">Your link or code (starts with TR1)</label><textarea id="paste" rows="3"></textarea><div class="row"><button class="btn" onclick="pasteId()">Enter the Traitors’ Room</button></div></section>`;
   }else{
-    h+=identityCard()+briefingCard();
+    h+=identityCard();
+    h+=(ID.wa&&ID.joinedWa!==ID.wa)?groupCard():briefingCard();
   }
   h+=`<section class="panel small"><button class="btn sm" onclick="forgetAll()">${ARM?'Tap again to clear this device':'Forget this device'}</button></section>`;
   $('app').innerHTML=h;
