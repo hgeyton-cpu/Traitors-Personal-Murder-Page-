@@ -45,6 +45,8 @@ const $=id=>document.getElementById(id);
 const KID='les-arcs-lodge-id-v1',KBR='les-arcs-lodge-brief-v1';
 let ID=null,BR=null,PICK=[],OUT='',ERR='',OKMSG='',ARM=false;
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function who(n){const L=(BR&&Array.isArray(BR.nm)&&BR.nm.length)?BR.nm:((ID&&Array.isArray(ID.nm))?ID.nm:[]);return(L[Number(n)-1]||'')||String(n);}
+function label(n){const L=(BR&&Array.isArray(BR.nm)&&BR.nm.length)?BR.nm:((ID&&Array.isArray(ID.nm))?ID.nm:[]);return(L[Number(n)-1]||'')||('Number '+n);}
 function utf8ToB64(s){const b=new TextEncoder().encode(s);let t='';b.forEach(x=>{t+=String.fromCharCode(x);});return btoa(t).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 function b64ToUtf8(s){let t=String(s).replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';const bin=atob(t);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new TextDecoder().decode(u);}
 function packCode(pre,obj){return pre+':'+utf8ToB64(JSON.stringify(obj));}
@@ -90,7 +92,7 @@ function togglePickL(n){
 function makePick(){
   OKMSG='';
   if(!BR)return;
-  if(PICK.length!==BR.mx){ERR=`Pick ${BR.mx} number${BR.mx>1?'s':''} first. You have ${PICK.length}.`;OUT='';}
+  if(PICK.length!==BR.mx){ERR=`Pick ${BR.mx} first. You have ${PICK.length}.`;OUT='';}
   else{ERR='';OUT=packCode('MU1',{v:1,gid:ID.gid,n:BR.n,pick:PICK.slice().sort((a,b)=>a-b)});}
   render();
 }
@@ -117,14 +119,14 @@ function joinedGroup(){
 function groupCard(){return`<section class="panel"><h2>Next step · your group</h2><p class="say">Join the Traitors’ WhatsApp group. Only Traitors have this link. When you have joined, tap the button below.</p><div class="row"><a class="btn" href="${esc(ID.wa)}" target="_blank" rel="noopener noreferrer">Open the Traitors’ group</a><button class="btn" onclick="joinedGroup()">I have joined</button></div><p class="sub">Your briefing appears here when the organiser sends it.</p></section>`;}
 function identityCard(){
   const st=n=>BR&&Array.isArray(BR.t)?(BR.t.indexOf(n)>=0?'in the game':'out'):'not known yet';
-  const fell=ID.fellows.map(n=>`${n} (${st(n)})`).join(', ')||'none';
-  return`<section class="panel"><h2>You are number ${esc(ID.me)}</h2><p class="sub">Other Traitors: ${esc(fell)}</p><p class="sub">Keep your number and this page to yourself.</p></section>`;
+  const fell=ID.fellows.map(n=>`${who(n)} (${st(n)})`).join(', ')||'none';
+  return`<section class="panel"><h2>You are ${esc(label(ID.me))}</h2><p class="sub">Other Traitors: ${esc(fell)}</p><p class="sub">Keep your name and this page to yourself.</p></section>`;
 }
 function briefingCard(){
   if(!BR||!Array.isArray(BR.t))return`<section class="panel"><h2>Tonight's briefing</h2><p class="sub">Nothing yet. The organiser sends the briefing after the Round Table. Paste it here when it arrives.</p><label for="pastebr">Briefing (starts with BR1)</label><textarea id="pastebr" rows="3"></textarea><div class="row"><button class="btn" onclick="pasteBrief()">Open the briefing</button></div></section>`;
   if(BR.t.indexOf(ID.me)<0)return`<section class="panel"><h2>Out of the game</h2><p class="sub">You are no longer in the game, so you cannot pick. Thank you for playing. Keep the secret.</p></section>`;
   const pool=BR.p.filter(n=>n!==ID.me&&ID.fellows.indexOf(n)<0);
-  return`<section class="panel"><h2>Night ${esc(BR.n)} · ${esc(BR.d)}</h2><p>Pick <b>${esc(BR.mx)}</b> Faithful to be murdered by <b>${esc(BR.dl)}</b>.</p>${BR.msg?`<div class="say">${esc(BR.msg)}</div>`:''}<p class="sub">Picked: ${PICK.length} of ${esc(BR.mx)}</p><div class="grid">${pool.map(n=>`<button class="num${PICK.indexOf(n)>=0?' on':''}" onclick="togglePickL(${n})">${n}</button>`).join('')}</div><div class="row"><button class="btn" onclick="makePick()">Make the pick code</button><button class="btn sm" onclick="clearPick()">Clear picks</button></div>${OUT?`<label>Send this code to the organiser, privately. Do not post it in the group.</label><textarea class="code" readonly onfocus="this.select()">${esc(OUT)}</textarea><div class="row"><button class="btn" onclick="copyL(OUT,'Pick code copied. Send it privately.')">Copy code</button></div>`:''}</section>`;
+  return`<section class="panel"><h2>Night ${esc(BR.n)} · ${esc(BR.d)}</h2><p>Pick <b>${esc(BR.mx)}</b> Faithful to be murdered by <b>${esc(BR.dl)}</b>.</p>${BR.msg?`<div class="say">${esc(BR.msg)}</div>`:''}<p class="sub">Picked: ${PICK.length} of ${esc(BR.mx)}</p><div class="grid">${pool.map(n=>`<button class="num${PICK.indexOf(n)>=0?' on':''}" onclick="togglePickL(${n})">${esc(who(n))}</button>`).join('')}</div><div class="row"><button class="btn" onclick="makePick()">Make the pick code</button><button class="btn sm" onclick="clearPick()">Clear picks</button></div>${OUT?`<label>Send this code to the organiser, privately. Do not post it in the group.</label><textarea class="code" readonly onfocus="this.select()">${esc(OUT)}</textarea><div class="row"><button class="btn" onclick="copyL(OUT,'Pick code copied. Send it privately.')">Copy code</button></div>`:''}</section>`;
 }
 function render(){
   let h=`<header class="hero"><svg class="dia-wrap" viewBox="0 0 120 120" aria-hidden="true"><path class="dia" d="M60 6 L114 60 L60 114 L6 60 Z"/><path class="dia2" d="M60 32 L86 60 L60 88 L34 60 Z"/></svg><p class="kicker">Brighton College ski trip · Les Arcs</p><h1>The Traitors’ Room</h1><p class="sub">Traitors only. Keep this page private.</p></header>`;
